@@ -1,0 +1,4 @@
+debug_raw.json
+__pycache__/
+*.pyc
+.env

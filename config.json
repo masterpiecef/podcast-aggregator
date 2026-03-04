@@ -1,0 +1,22 @@
+{
+  "days": 7,
+  "claude_model": "claude-haiku-4-5-20251001",
+  "podcasts": [
+    {
+      "name": "贝望录",
+      "rss_url": "https://feed.xyzfm.space/n67ujl39p8xq"
+    },
+    {
+      "name": "Blow Your Mind (BYM S02)",
+      "rss_url": "https://www.ximalaya.com/album/6990384.xml"
+    },
+    {
+      "name": "奇想驿 by 产品沉思录",
+      "rss_url": "https://feed.xyzfm.space/4wq8y3ymmc7p"
+    },
+    {
+      "name": "组织进化论",
+      "rss_url": "https://feed.xyzfm.space/wb9n7uukpubp"
+    }
+  ]
+}
