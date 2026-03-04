@@ -356,6 +356,70 @@ def generate_summary(model, title, description):
 
 
 # ──────────────────────────────────────────────
+# 供 Flask 后端调用的接口
+# ──────────────────────────────────────────────
+
+def parse_opml_content(xml_str):
+    """解析 OPML 字符串，返回 [{name, rss_url}, ...]"""
+    try:
+        soup = BeautifulSoup(xml_str, "xml")
+    except Exception:
+        soup = BeautifulSoup(xml_str, "html.parser")
+    feeds = []
+    for outline in soup.find_all("outline"):
+        rss_url = outline.get("xmlUrl") or outline.get("xmlurl", "")
+        if not rss_url:
+            continue
+        name = outline.get("title") or outline.get("text") or rss_url
+        feeds.append({"name": name, "rss_url": rss_url})
+    return feeds
+
+
+def run_for_feeds(feeds, days=7, claude_api_key=None, claude_model="claude-haiku-4-5-20251001"):
+    """对一组 {name, rss_url} 跑完整流程，返回 data dict"""
+    model = None
+    if ANTHROPIC_AVAILABLE and claude_api_key:
+        client = anthropic.Anthropic(api_key=claude_api_key)
+        client._podcast_model = claude_model
+        model = client
+
+    result = {
+        "updated_at": datetime.now().strftime("%Y-%m-%d %H:%M"),
+        "days": days,
+        "podcasts": [],
+    }
+
+    for feed_cfg in feeds:
+        name = feed_cfg.get("name", "")
+        rss_url = feed_cfg.get("rss_url", "")
+        if not rss_url:
+            continue
+        try:
+            episodes, scraped_name, podcast_link = get_podcast_episodes(
+                rss_url, days, rss_url=rss_url
+            )
+            for ep in episodes:
+                if model:
+                    ep["summary"] = generate_summary(model, ep["title"], ep["description"])
+                    time.sleep(0.3)
+                else:
+                    ep["summary"] = ep["description"][:150] if ep["description"] else ""
+            result["podcasts"].append({
+                "name": scraped_name or name,
+                "url": podcast_link or rss_url,
+                "episodes": episodes,
+            })
+        except Exception as e:
+            result["podcasts"].append({
+                "name": name,
+                "url": rss_url,
+                "episodes": [],
+                "error": str(e),
+            })
+    return result
+
+
+# ──────────────────────────────────────────────
 # 入口
 # ──────────────────────────────────────────────
 
