@@ -141,7 +141,12 @@ def episodes_from_rss(rss_url, cutoff):
         return None, None, None
 
     podcast_name = feed.feed.get("title")
-    podcast_link = feed.feed.get("link") or ""   # 播客主页 URL（小宇宙页面）
+    podcast_link = feed.feed.get("link") or ""
+    podcast_image = (
+        (feed.feed.get("image") or {}).get("href")
+        or feed.feed.get("itunes_image", {}).get("href")
+        or ""
+    )
 
     episodes = []
     for entry in feed.entries:
@@ -178,7 +183,7 @@ def episodes_from_rss(rss_url, cutoff):
         })
 
     episodes.sort(key=lambda x: x["date"], reverse=True)
-    return episodes, podcast_name, podcast_link
+    return episodes, podcast_name, podcast_link, podcast_image
 
 
 def _parse_itunes_duration(raw):
@@ -294,9 +299,9 @@ def get_podcast_episodes(podcast_url, days, rss_url=None, debug=False):
     # 1. 直接使用配置里的 rss_url
     if rss_url:
         print(f"  使用配置 RSS: {rss_url}")
-        episodes, name, link = episodes_from_rss(rss_url, cutoff)
+        episodes, name, link, image = episodes_from_rss(rss_url, cutoff)
         if episodes is not None:
-            return episodes, name, link or podcast_url
+            return episodes, name, link or podcast_url, image
         print("  RSS 解析失败，降级到网页解析")
 
     # 2. 从播客主页找 RSS
@@ -305,9 +310,9 @@ def get_podcast_episodes(podcast_url, days, rss_url=None, debug=False):
     found_rss = find_rss_url(podcast_url, html)
     if found_rss:
         print(f"  页面发现 RSS: {found_rss}")
-        episodes, name, link = episodes_from_rss(found_rss, cutoff)
+        episodes, name, link, image = episodes_from_rss(found_rss, cutoff)
         if episodes is not None:
-            return episodes, name, link or podcast_url
+            return episodes, name, link or podcast_url, image
         print("  RSS 解析失败，降级到网页解析")
     else:
         html = html if html else fetch(podcast_url)
@@ -322,9 +327,9 @@ def get_podcast_episodes(podcast_url, days, rss_url=None, debug=False):
         if debug:
             print("     请查看 debug_raw.json，找到节目数组所在的字段路径，")
             print("     然后在 episodes_from_next_data() 里补充对应路径。")
-        return [], name, podcast_url
+        return [], name, podcast_url, ""
 
-    return episodes, name, podcast_url
+    return episodes, name, podcast_url, ""
 
 
 # ──────────────────────────────────────────────
@@ -395,7 +400,7 @@ def run_for_feeds(feeds, days=7, claude_api_key=None, claude_model="claude-haiku
         if not rss_url:
             continue
         try:
-            episodes, scraped_name, podcast_link = get_podcast_episodes(
+            episodes, scraped_name, podcast_link, podcast_image = get_podcast_episodes(
                 rss_url, days, rss_url=rss_url
             )
             for ep in episodes:
@@ -407,6 +412,7 @@ def run_for_feeds(feeds, days=7, claude_api_key=None, claude_model="claude-haiku
             result["podcasts"].append({
                 "name": scraped_name or name,
                 "url": podcast_link or rss_url,
+                "image": podcast_image or "",
                 "episodes": episodes,
             })
         except Exception as e:
